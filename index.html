@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FretFlow Analytics - Guitar Practice Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .chord-display {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+        }
+        .waveform-container {
+            background: linear-gradient(to right, #0f172a, #1e293b);
+        }
+        .session-active {
+            animation: pulse-ring 2s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.3); }
+            50% { box-shadow: 0 0 0 25px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0); }
+        }
+        .confidence-bar {
+            transition: all 0.3s ease;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">FF</span>
+                    </div>
+                    <h1 class="text-xl font-semibold text-gray-900">FretFlow Analytics</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="settingsBtn" class="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Browser Compatibility Check -->
+        <div id="compatibilityWarning" class="hidden mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
+            <div class="flex">
+                <svg class="w-5 h-5 text-red-400 mr-3 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                </svg>
+                <div>
+                    <h3 class="text-sm font-medium text-red-800">Browser Not Supported</h3>
+                    <p class="text-sm text-red-700 mt-1">FretFlow Analytics requires a modern browser with Web Audio API support. Please use Chrome 66+, Firefox 60+, or Safari 14.1+.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Permission Request -->
+        <div id="permissionRequest" class="hidden mb-6 bg-blue-50 border border-blue-200 rounded-lg p-6">
+            <div class="text-center">
+                <div class="w-16 h-16 mx-auto mb-4 bg-blue-100 rounded-full flex items-center justify-center">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-lg font-semibold text-gray-900 mb-2">Microphone Access Required</h3>
+                <p class="text-gray-600 mb-6 max-w-md mx-auto">FretFlow analyzes your guitar audio locally to provide practice insights. Nothing is recorded or uploaded.</p>
+                <button id="requestPermission" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                    Grant Microphone Access
+                </button>
+            </div>
+        </div>
+
+        <!-- Main App Interface -->
+        <div id="mainApp" class="hidden space-y-8">
+            <!-- Session Control -->
+            <div class="bg-white rounded-xl shadow-sm border p-6">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
+                    <div class="flex items-center space-x-4">
+                        <button id="sessionToggle" class="w-16 h-16 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center font-medium transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-red-200">
+                            <span id="sessionToggleText">START</span>
+                        </button>
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900">Practice Session</h2>
+                            <div class="flex items-center space-x-4 text-sm text-gray-500">
+                                <span id="sessionStatus">Ready to start</span>
+                                <span>•</span>
+                                <span id="sessionTimer">00:00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-4">
+                        <select id="practiceMode" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="free-play">Free Play</option>
+                            <option value="C-G-Am-F">C-G-Am-F Progression</option>
+                            <option value="G-D-Em-C">G-D-Em-C Progression</option>
+                            <option value="Am-F-C-G">Am-F-C-G Progression</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-time Display Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Current Chord Display -->
+                <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+                    <div class="chord-display p-6 text-center">
+                        <h3 class="text-sm font-medium text-blue-100 mb-2">Current Chord</h3>
+                        <div id="currentChord" class="text-4xl font-bold text-white mb-4">-</div>
+                        <div class="flex items-center justify-center space-x-2">
+                            <span class="text-sm text-blue-100">Confidence:</span>
+                            <div class="w-24 h-2 bg-blue-800 rounded-full overflow-hidden">
+                                <div id="confidenceBar" class="h-full bg-green-400 rounded-full confidence-bar" style="width: 0%"></div>
+                            </div>
+                            <span id="confidenceText" class="text-sm text-blue-100 font-medium">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audio Waveform -->
+                <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+                    <div class="waveform-container p-6">
+                        <h3 class="text-sm font-medium text-slate-300 mb-4">Audio Input</h3>
+                        <canvas id="waveform" class="w-full h-24 rounded bg-slate-900"></canvas>
+                        <div class="mt-3 flex items-center justify-between text-sm text-slate-400">
+                            <span>Input Level</span>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-16 h-1.5 bg-slate-700 rounded overflow-hidden">
+                                    <div id="inputLevel" class="h-full bg-green-400 rounded transition-all duration-150" style="width: 0%"></div>
+                                </div>
+                                <span id="inputLevelText">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progression Tracker (only visible in guided mode) -->
+            <div id="progressionTracker" class="hidden bg-white rounded-xl shadow-sm border p-6">
+                <h3 class="text-sm font-medium text-gray-700 mb-4">Progression Progress</h3>
+                <div id="progressionSteps" class="flex items-center space-x-2 overflow-x-auto">
+                    <!-- Dynamically filled -->
+                </div>
+                <div class="mt-4 text-sm text-gray-500">
+                    <span id="progressionStats">Play the chord progression to see your progress</span>
+                </div>
+            </div>
+
+            <!-- Session Stats (only visible during active session) -->
+            <div id="sessionStats" class="hidden bg-white rounded-xl shadow-sm border p-6">
+                <h3 class="text-sm font-medium text-gray-700 mb-4">Session Stats</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="text-center">
+                        <div id="sessionChords" class="text-2xl font-bold text-blue-600">0</div>
+                        <div class="text-sm text-gray-500">Chords Played</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="sessionAccuracy" class="text-2xl font-bold text-green-600">-</div>
+                        <div class="text-sm text-gray-500">Avg Accuracy</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="sessionStreak" class="text-2xl font-bold text-purple-600">0</div>
+                        <div class="text-sm text-gray-500">Current Streak</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="sessionBest" class="text-2xl font-bold text-amber-600">-</div>
+                        <div class="text-sm text-gray-500">Best Chord</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Dashboard -->
+            <div class="space-y-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-semibold text-gray-900">Practice Analytics</h2>
+                    <div class="flex items-center space-x-2">
+                        <button id="exportData" class="text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                            Export Data
+                        </button>
+                        <button id="clearData" class="text-sm text-red-500 hover:text-red-700 px-3 py-1.5 border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+                            Clear All Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Analytics Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Session History Chart -->
+                    <div class="bg-white rounded-xl shadow-sm border p-6">
+                        <h3 class="text-sm font-medium text-gray-700 mb-4">Accuracy Trends</h3>
+                        <div class="h-64">
+                            <canvas id="accuracyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Practice Time Chart -->
+                    <div class="bg-white rounded-xl shadow-sm border p-6">
+                        <h3 class="text-sm font-medium text-gray-700 mb-4">Practice Time</h3>
+                        <div class="h-64">
+                            <canvas id="practiceTimeChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chord Mastery -->
+                    <div class="bg-white rounded-xl shadow-sm border p-6">
+                        <h3 class="text-sm font-medium text-gray-700 mb-4">Chord Mastery</h3>
+                        <div class="h-64">
+                            <canvas id="chordMasteryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recent Sessions -->
+                    <div class="bg-white rounded-xl shadow-sm border p-6">
+                        <h3 class="text-sm font-medium text-gray-700 mb-4">Recent Sessions</h3>
+                        <div id="sessionHistory" class="space-y-3 max-h-64 overflow-y-auto">
+                            <!-- Dynamically filled -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Settings</h3>
+                <button id="closeSettings" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Microphone Sensitivity</label>
+                    <input type="range" id="sensitivitySlider" min="0.1" max="2" step="0.1" value="1" class="w-full">
+                    <div class="text-xs text-gray-500 mt-1">Adjust if chord detection is too sensitive or not sensitive enough</div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Confidence Threshold</label>
+                    <input type="range" id="confidenceSlider" min="0.5" max="0.9" step="0.05" value="0.7" class="w-full">
+                    <div class="text-xs text-gray-500 mt-1">Minimum confidence required to register a chord</div>
+                </div>
+                <div>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="autoSession" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-2 text-sm text-gray-700">Auto-start new session after 5 minutes of inactivity</span>
+                    </label>
+                </div>
+                <div>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="soundFeedback" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" checked>
+                        <span class="ml-2 text-sm text-gray-700">Audio feedback for chord recognition</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="js/chord-patterns.js"></script>
+    <script src="js/progressions.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/audio-engine.js"></script>
+    <script src="js/chord-detector.js"></script>
+    <script src="js/session-manager.js"></script>
+    <script src="js/analytics.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "fretflow-analytics",
+  "version": "1.0.0",
+  "description": "Real-time guitar practice analytics using Web Audio API",
+  "main": "index.html",
+  "scripts": {
+    "dev": "python -m http.server 8000",
+    "start": "python -m http.server 8000",
+    "build": "echo 'No build step required for vanilla JS app'",
+    "test": "echo 'Tests would go here'"
+  },
+  "keywords": [
+    "guitar",
+    "music",
+    "practice",
+    "analytics",
+    "web-audio-api",
+    "chord-detection",
+    "audio-analysis"
+  ],
+  "author": "Foundry AI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ydp-chris/foundry-builds.git"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "browserslist": [
+    "Chrome >= 66",
+    "Firefox >= 60",
+    "Safari >= 14.1",
+    "Edge >= 79"
+  ]
+}

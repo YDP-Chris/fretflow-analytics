@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FretFlow Audio Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-result { margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .pass { background-color: #d4edda; border: 1px solid #c3e6cb; }
+        .fail { background-color: #f8d7da; border: 1px solid #f5c6cb; }
+        .test-button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        .test-button:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+    <h1>FretFlow Analytics - Audio Engine Test</h1>
+
+    <div id="testResults"></div>
+
+    <button class="test-button" style="background: #007bff; color: white;" onclick="runTests()">Run Audio Tests</button>
+    <button class="test-button" style="background: #28a745; color: white;" onclick="testMicAccess()">Test Microphone Access</button>
+
+    <h2>Audio Status</h2>
+    <div id="audioStatus">Not initialized</div>
+
+    <h2>Frequency Analysis</h2>
+    <canvas id="frequencyDisplay" width="800" height="200" style="border: 1px solid #ccc; margin: 10px 0;"></canvas>
+
+    <script src="data/chord-patterns.js"></script>
+    <script src="js/audio-engine.js"></script>
+    <script src="js/chord-detector.js"></script>
+
+    <script>
+        let testResults = [];
+
+        function addTestResult(testName, passed, message) {
+            testResults.push({ name: testName, passed, message });
+            updateTestDisplay();
+        }
+
+        function updateTestDisplay() {
+            const container = document.getElementById('testResults');
+            container.innerHTML = testResults.map(result => `
+                <div class="test-result ${result.passed ? 'pass' : 'fail'}">
+                    <strong>${result.name}</strong>: ${result.passed ? 'PASS' : 'FAIL'}
+                    ${result.message ? `<br><small>${result.message}</small>` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function runTests() {
+            testResults = [];
+            updateTestDisplay();
+
+            // Test 1: Browser compatibility
+            const hasWebAudio = !!(window.AudioContext || window.webkitAudioContext);
+            addTestResult('Web Audio API Support', hasWebAudio, hasWebAudio ? 'Browser supports Web Audio API' : 'Browser does not support Web Audio API');
+
+            const hasGetUserMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+            addTestResult('getUserMedia Support', hasGetUserMedia, hasGetUserMedia ? 'Browser supports microphone access' : 'Browser does not support getUserMedia');
+
+            // Test 2: Audio engine initialization
+            try {
+                const audioEngine = new AudioEngine();
+                const initialized = await audioEngine.initialize();
+                addTestResult('Audio Engine Initialization', initialized, initialized ? 'Audio engine initialized successfully' : 'Failed to initialize audio engine');
+            } catch (error) {
+                addTestResult('Audio Engine Initialization', false, 'Error: ' + error.message);
+            }
+
+            // Test 3: Chord pattern data
+            const hasChordPatterns = typeof CHORD_PATTERNS !== 'undefined' && Object.keys(CHORD_PATTERNS).length > 0;
+            addTestResult('Chord Patterns Loaded', hasChordPatterns, hasChordPatterns ? `Loaded ${Object.keys(CHORD_PATTERNS).length} chord patterns` : 'No chord patterns found');
+
+            // Test 4: Chord detector creation
+            try {
+                const audioEngine = new AudioEngine();
+                await audioEngine.initialize();
+                const detector = new ChordDetector(audioEngine);
+                addTestResult('Chord Detector Creation', true, 'Chord detector created successfully');
+            } catch (error) {
+                addTestResult('Chord Detector Creation', false, 'Error: ' + error.message);
+            }
+
+            // Test 5: Frequency calculation
+            try {
+                const audioEngine = new AudioEngine();
+                await audioEngine.initialize();
+
+                // Test frequency to bin conversion
+                const testFreq = 440; // A4
+                const bin = audioEngine.frequencyToBin ? audioEngine.frequencyToBin(testFreq) : 'Method not found';
+                const backToFreq = audioEngine.binToFrequency ? audioEngine.binToFrequency(bin) : 'Method not found';
+
+                const isAccurate = Math.abs(backToFreq - testFreq) < 1;
+                addTestResult('Frequency Conversion', isAccurate, `${testFreq}Hz -> bin ${bin} -> ${backToFreq.toFixed(1)}Hz`);
+            } catch (error) {
+                addTestResult('Frequency Conversion', false, 'Error: ' + error.message);
+            }
+        }
+
+        async function testMicAccess() {
+            const statusDiv = document.getElementById('audioStatus');
+            const canvas = document.getElementById('frequencyDisplay');
+            const ctx = canvas.getContext('2d');
+
+            try {
+                statusDiv.textContent = 'Requesting microphone access...';
+
+                const audioEngine = new AudioEngine();
+                await audioEngine.initialize();
+                const success = await audioEngine.requestMicrophoneAccess();
+
+                if (success) {
+                    statusDiv.textContent = 'Microphone access granted - starting analysis...';
+                    audioEngine.startListening();
+
+                    // Setup visualization
+                    audioEngine.onFrequencyData = (data) => {
+                        drawFrequencySpectrum(ctx, data.raw);
+                    };
+
+                    // Stop after 10 seconds
+                    setTimeout(() => {
+                        audioEngine.stopListening();
+                        statusDiv.textContent = 'Test completed - microphone access working';
+                    }, 10000);
+
+                } else {
+                    statusDiv.textContent = 'Failed to access microphone';
+                }
+            } catch (error) {
+                statusDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        function drawFrequencySpectrum(ctx, frequencyData) {
+            const canvas = ctx.canvas;
+            const width = canvas.width;
+            const height = canvas.height;
+
+            // Clear canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+
+            // Draw frequency bars
+            const barWidth = width / frequencyData.length;
+            ctx.fillStyle = '#0f9d58';
+
+            for (let i = 0; i < frequencyData.length; i++) {
+                const barHeight = (frequencyData[i] / 255) * height;
+                ctx.fillRect(i * barWidth, height - barHeight, barWidth, barHeight);
+            }
+
+            // Draw frequency labels
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px Arial';
+            ctx.fillText('0Hz', 5, height - 5);
+            ctx.fillText('22kHz', width - 40, height - 5);
+        }
+
+        // Run basic tests on page load
+        document.addEventListener('DOMContentLoaded', runTests);
+    </script>
+</body>
+</html>
